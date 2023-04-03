@@ -439,10 +439,29 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    decl_psr(rec_aux);
    decl_psr(rec_psr3) = ("c", rec_aux);                    // A
    rec_aux            = ("b", rec_aux.weak()) | epsilon;
-   psr(rec_psr4)      = ("c",  rec_aux);                   // B          
+   psr(rec_psr4)      = ("c", rec_aux);                    // B
    ```
 
 ### 致命判断
+
+`fatal_if(cond_parser, fatal_message)` 函数可以构建一个“致命判断” `parser` 实例。
+
+```cpp
+psr(p) = ("abc", fatal_if("xyz", "fatal message ....."));
+```
+
+在 `parser p` 的识别过程中，"abc" 被识别成功之后，接着跟着 "xyz", 则会报告 `"fatal message ....."` 致命错误信息，并停止分析。
+
+**注意： `fatal_if(cond_parser, "fatal_message")` 不会消耗字符，无论 `cond_parser` 是否识别成功。**
+
+无条件致命错误可以用： `fatal_if(epsilon, "msg")` 来表达，比如：
+
+```cpp
+psr(hex) = ("0x", range('0', '9')('a', 'f')('A', 'F')[{2, 2}] |  fatal_if(epsilon, "Illegal hexadecimal numbers"));
+```
+
+可以在文法层面保证引导词 “`0x`” 后面必须紧跟 `/[0-9a-fA-F]{2}/`，否则就报告致命错误。
+
 ### 逻辑否
 ### 自定义 parser 函数
 ### lambda 函数

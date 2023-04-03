@@ -442,9 +442,9 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    psr(rec_psr4)      = ("c", rec_aux);                    // B
    ```
 
-### 致命判断
+### 致命条件判断
 
-`fatal_if(cond_parser, fatal_message)` 函数可以构建一个“致命判断” `parser` 实例。
+`fatal_if(cond_parser, fatal_message)` 函数可以构建一个“致命条件判断” `parser` 实例。
 
 ```cpp
 psr(p) = ("abc", fatal_if("xyz", "fatal message ....."));
@@ -463,15 +463,79 @@ psr(hex) = ("0x", range('0', '9')('a', 'f')('A', 'F')[{2, 2}] |  fatal_if(epsilo
 可以在文法层面保证引导词 “`0x`” 后面必须紧跟 `/[0-9a-fA-F]{2}/`，否则就报告致命错误。
 
 ### 逻辑否
+
+`next_not(parser)` 函数是参数 `parser` 的否定，即当参数 `parser` 识别成功，`next_not(parser)` 将会失配；当参数 `parser` 失配，`next_not(parser)` 会识别成功；当参数 `parser` 识别遇到致命错误， `next_not(parser)` 也将会是致命错误。即它满足以下`三值布尔`逻辑关系：
+
+```
+not True = False;
+not False = True;
+not Fatal = Fatal;
+```
+
+比如
+
+```cpp
+psr(a) = ("abc", next_not("xyz"));
+```
+
+表示 "abc" 后面不能是 "xyz"，否则失配。
+
+`next_not()` 函数不消耗任何字符。 
+
+
 ### 自定义 parser 函数
+
+比如：
+
+```cpp
+psr(eat_space) = $([](const ScanArgs& args) -> ScanState {
+   if (args.m_offset < args.m_length && (std::isspace((uint8_t)args.m_script[args.m_offset]))) {
+       ++offset;
+       return ScanState::OK;
+   }
+   return ScanState::Dismatch;
+});
+```
+
+`struct ScanArgs` 定义如下： 
+
+```cpp
+    struct ScanArgs {
+        const char*  m_script = nullptr;   // 输入的语言
+        std::size_t  m_length = 0;         // m_script 的有效长度
+        std::size_t& m_offset;             // 当前识别到的位置
+        Context&     m_contex;             // 识别上下文
+        std::string& m_error_message;      // 识别错误时，需要传出的错误信息
+    };
+```
+
+`enum ScanState 的定义如下：`
+
+```cpp
+    enum class ScanState { 
+         OK = 0,   // 识别成功
+         Dismatch, // 失配
+         Fatal     // 致命错误
+    }; 
+```
+
+你可以用 `C++` 语言实现任意的 “自定义 parser 示例” 函数。这种接口类似于在 `lexpsr` 里面打了一个洞，允许你用 `C++` 的方式做识别。
+
+**不要滥用 “`自定义 parser 函数`”，推荐只在对性能敏感的地方使用它。**因为它的抽象层次较低，大面积使用它可能会带来各种潜在的风险。
+
 ### lambda 函数
+
+`lexpsr` 是一个支持 `[lambda calculus](https://en.wikipedia.org/wiki/Lambda_calculus)` 的语言，以下为你展示如何在XXXX
+
 #### 函数声明
+
+
+
 #### 函数应用
 #### 科里化
 ### 递归函数
 ### 整数与字符串
 ### 正则表达式
-
 
 
 ## EXTRA

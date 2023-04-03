@@ -525,14 +525,53 @@ _**不要滥用 “`自定义 parser 函数`”，推荐只在对性能敏感的
 
 ### lambda 函数
 
-`lexpsr` 是一个支持 `[lambda calculus](https://en.wikipedia.org/wiki/Lambda_calculus)` 的语言，以下为你展示如何在XXXX
+`lexpsr` 是一个支持 `[lambda calculus](https://en.wikipedia.org/wiki/Lambda_calculus)` 的语言。
 
 #### 函数声明
 
+```cpp
+psr(l0) = $curry([]() {
+   return ("abc"_psr, "xyz");
+});
 
+psr(l1) = $curry([](Parser arg) {
+   return (arg, "xyz");
+});
+
+psr(l2) = $curry([](Parser arg0, Parser arg1) {
+   return (arg1, "xyz", arg1);
+});
+
+psr(l3) = $curry([](Parser arg0, Parser arg1, const Parser& arg2) {
+   return (arg1, "xyz", arg1 | arg2);
+});
+```
+
+`parser` 实例 `l0`、`l1`、`l2` 和 `l3` 都是函数类型的 `parser`。
+
+`$curry()`是一个高阶函数，它可以接受任意参数个数的函数（或 lambda）。示例中函数（或 lambda）它分别接受 0 个参数、1 个参数、2 个参数 和 3 个参数，为了遵循 `everything is parser` 原则，函数的参数类型和返回值类型必须是 `Parser` 或 `const Parser&`。
 
 #### 函数应用
+
+函数应用的求值策略有两种：“立刻求值” 和 “延迟求值”，可以根据不同的场景使用相应的方式。
+
+##### 立刻求值：`parser.apply(...)` 函数
+
+```cpp
+```
+
+##### 延迟求值：`parser.with_args(...)` 函数
+
+```cpp
+```
+
 #### 科里化
+
+`lexpsr` 的函数构建过程是柯里化的，同时也可以这样使用柯里化技巧：
+
+```cpp
+```
+
 ### 递归函数
 ### 整数与字符串
 ### 正则表达式

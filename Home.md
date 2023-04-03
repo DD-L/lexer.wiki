@@ -429,13 +429,17 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
 
    ```cpp
    decl_psr(rec_psr4);
-   decl_psr(rec_psr3) = (rec_psr4.weak(), "b") | "c";
-   rec_psr4           = (rec_psr3.weak(), "d") | epsilon;
+   decl_psr(rec_psr3) = (rec_psr4.weak(), "b") | "c";     // A
+   rec_psr4           = (rec_psr3.weak(), "d") | epsilon; // B
    ```
 
    `rec_psr3` 和 `rec_psr4` 消除左递归后为：
 
    ```cpp
+   decl_psr(rec_aux);
+   decl_psr(rec_psr3) = ("c", rec_aux);                    // A
+   rec_aux            = ("b", rec_aux.weak()) | epsilon;
+   psr(rec_psr4)      = ("c",  rec_aux);                   // B          
    ```
 
 ### 致命判断

@@ -72,7 +72,7 @@ int foo() {
 
 ```
 
-## LANGUAGE FEATURES
+## LANGUAGE FEATURES & TUTORIALS
 
 ### 写在前面
 
@@ -185,20 +185,23 @@ psr(loop1) = a[{2, 40}]; // C++23 之下可以直接书写成 psr(loop1) = a[2, 
 #### 循环的局限性
 
 ```cpp
-psr(x) = ("a"_psr[at_most_1], "b", "c");        // 伪代码：psr x = a? b c;
-psr(y) = ("a" | epsilon, "b", "c");             // 伪代码：psr y = (a | '') b c; 
-psr(z) = ("a"_psr, "b", "c") | ("b"_psr, "c");  // 伪代码：psr z = (a b c) | (b c);
+psr(x) = ("a"_psr[at_most_1], "a", "b");        // 伪代码：psr x = a? a b;
+psr(y) = ("a" | epsilon, "a", "b");             // 伪代码：psr y = (a | '') a b; 
+psr(z) = ("a"_psr, "a", "b") | ("a"_psr, "b");  // 伪代码：psr z = (a a b) | (a b);
 ```
 
 `parser` `x` `y` `z` 三者的是什么关系呢？
 
 1. `x` 等价于 `y`
-2. `x` 与 `y` 都不等价于 `z`;
+2. `x` 与 `y` 都不等价于 `z`; _这是由于自动机的构造方式决定的。_
 
-原因是：_待补充~~~~~~~~~~~~~~~~_
+由于 `lexpsr` 自动机构造方式的缺陷，导致 `x`, `y` 不能识别 `"ab"` 这样的语言，而 `z` 则可以被正确识别。
+
+因为在 `x` 或 `y` 中， `a?` 或 `(a | '')` 与其后继 `ab` 存在某种形式的公共前缀 `a`，当输入 `"ab"` 时，其第一个字符 `a` 被 `a?` 或 `(a | '')` 成功消耗，`x` 或 `y` 期望下一个字符应该是 `'a'`，但却输入了 `'b'` 导致 `x` 或 `y` 失配。而 `z` 则不存在这个问题。
 
 
 ### 分支结构
+
 #### 有序分支
 
 有序分支由 `|` 连接而成：
@@ -939,5 +942,15 @@ The start and end of an xml node do not match.
 _正则表达式功能尚未完成_
 
 ## EXTRA
+
+_待补充_
+
 ### Newcomer Examples
+
+
+_待补充_
+
 ### Frequently Asked Questions
+
+
+_待补充_

@@ -801,12 +801,16 @@ The start and end of an xml node do not match.
    
 几个重要的函数（APIs）：
    * 6 个关系比较函数：`eq(a, b)`、`ne(a, b)`、`gt(a, b)`、`ge(a, b)`、`lt(a, b)`、`le(a, b)`
-      分别表示“等于`eq`”、“不等于`ne`”、“大于`gt`”、“大于等于`ge`”、“小于`lt`”、“小于等于`lt`”。 参数 a 和 b 的类型可以是 C++ 整型数据，也可以是 Parser。这些比较函数都是“惰性计算”的，并不立刻返回“成功（`true`）”还是“失配(`false`)”。
+      分别表示“等于`eq`”、“不等于`ne`”、“大于`gt`”、“大于等于`ge`”、“小于`lt`”、“小于等于`lt`”。 参数 a 和 b 的类型可以是 C++ 整型数据，也可以是 Parser。这些比较函数都是“惰性计算”的，并不立刻返回 “成功（`true`）” 和 “失配(`false`)”。
    * `int_op(op, a, b)`，此函数接受三个参数：
       * 第一个 `op` 是一个函数可调用物，须满足传入两个 C++  整型参数，返回一个 C++ 整型参数。
       * 第二个和第三个参数 `a` 和 `b` 的类型可以是 C++ 整型数据，也可以是 Parser。
    * `parser1.slice_as_int_psr<IntType>(Parser& out, _Trans&& transducer)` 函数，及不同位宽和转序 `transducer`
-      * 
+      * 该函数类似于 `slice_as_int_psr`，它是将 `parser1` 识别成功时的 `token` 切片作为一个 `IntPsr` 赋给参数 `out`
+      * 模板参数 `IntType` 是 C++ 整型类型
+      * 函数的第二个参数 `transducer` 具有默认值，默认值为 `tools::ToInt<IntType>()`。
+         * 模板 `tools::ToInt` 接受两个模板参数，第一个为 `IntType`, 它必须是 C++ 整型类型；第二个参数是可选的，默认是不转字节序（主机字节序），如需转序须传入 `tools::_Net2HostOrder` 给  `tools::ToInt` 的第二个模板参数。
+         * 也可以直接将主机字节序函数：`tools::ToU64()` / `tools::ToU32()` / `tools::ToU16()` / `tools::ToU8()` / `tools::ToI64()` / `tools::ToI32()` / `tools::ToI16()` / `tools::ToI8()` 和 网络转主机字节序函数：`tools::N2HU64()` / `tools::N2HU32()` / `tools::N2HU16()` / `tools::N2HU8()` / `tools::N2HI64()` / `tools::N2HI32()` / `tools::N2HI16()` / `tools::N2HI8()` 传递给 `transducer`。
 
 
 

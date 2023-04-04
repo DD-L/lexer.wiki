@@ -408,38 +408,35 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    即
 
    ```cpp
-   decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
+   decl_psr(A) = (A.weak(), "abc") | "xyz";
    ```
 
-   `rec_psr2` 消除左递归后为：
+   `A` 消除左递归后为：
 
    ```cpp
-   decl_psr(rec_aux);
-   psr(rec_psr2) = ("xyz", rec_aux);
-   rec_aux       = ("abc", rec_aux.weak()) | epsilon;
+   decl_psr(rec_aux) = ("abc", rec_aux.weak()) | epsilon;  // A'
+   psr(A)            = ("xyz", rec_aux);                   // A
    ```
 
 2. 间接接左递归消除
 
-   假设有一个文法：`A -> Bb | c，B -> Ad | ε`，其中 A 和  B是非终结符，b 和 c 是终结符。这个文法中存在间接左递归，因为A可以推出一个以 B 开头的产生式 Bb，而 B 又可以推出一个以 A 开头的产生式 Ad。
+   假设有一个文法：`S -> Aa | b，A -> Sc | d`，其中 S 和 A 是非终结符，a、b 和 c 是终结符。这个文法中存在间接左递归，因为 S 可以推出一个以 A 开头的产生式 Ab，而 A 又可以推出一个以 S 开头的产生式 Sc。
 
-   为了消除间接左递归，我们可以先将文法中所有间接左递归转化为直接左递归，即将 `B -> Ad` 改写成 `B -> cAd`。然后再消除直接左递归，得到如下文法：`A -> cA'，A' -> bA' | ε，B -> cA'`。
+   为了消除间接左递归，我们可以先将文法中所有间接左递归转化为直接左递归，即将 `A` 带入 `S`，改写成 `S -> Sca | da | b`。然后再消除直接左递归，得到如下文法：`S -> bR，R -> caR | daR | ε`。
 
    即
 
    ```cpp
-   decl_psr(rec_psr4);
-   decl_psr(rec_psr3) = (rec_psr4.weak(), "b") | "c";     // A
-   rec_psr4           = (rec_psr3.weak(), "d") | epsilon; // B
+   decl_psr(A);
+   decl_psr(S) = (rec_psr4.weak(), "a") | "b";   // S
+   A           = (rec_psr3.weak(), "c") | "d";   // A
    ```
 
-   `rec_psr3` 和 `rec_psr4` 消除左递归后为：
+   `A` 和 `S` 消除左递归后为：
 
    ```cpp
-   decl_psr(rec_aux);
-   decl_psr(rec_psr3) = ("c", rec_aux);                    // A
-   rec_aux            = ("b", rec_aux.weak()) | epsilon;
-   psr(rec_psr4)      = ("c", rec_aux);                    // B
+   decl_psr(R) = ("c"_psr, "a", R.weak()) | ("d"_psr, "a", R.weak()) | epsilon;
+   psr(S)      = ("b", R);                                                        // S
    ```
 
 ### 致命条件

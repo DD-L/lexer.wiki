@@ -505,7 +505,7 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
 
 “最右递归” 和 “左递归” 存在对称关系，形式化表达如下：
 
-> 在形式语言理论中，闭包运算符 * 用于表示一个语言的[克林闭包](https://zh.wikipedia.org/wiki/%E5%85%8B%E8%8E%B1%E5%B0%BC%E6%98%9F%E5%8F%B7)。
+> 在形式语言理论中，闭包运算符 `*` 用于表示一个语言的[克林闭包](https://zh.wikipedia.org/wiki/%E5%85%8B%E8%8E%B1%E5%B0%BC%E6%98%9F%E5%8F%B7)。
 
 1. “直接最右递归” 和 “直接左递归” 的对称性
 

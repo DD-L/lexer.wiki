@@ -343,10 +343,31 @@ A -> Aα | β
 
 ```cpp
 decl_psr(rec_psr0) = ("abc", rec_psr0.weak()) | "xyz";
-psr(loop_psr0)     = "abc"_psr[at_least_1] | "xyz";
+psr(loop_psr0)     = ("abc"_psr[any_cnt], "xyz");
 ```
 
-`rec_psr0` 与 `loop_psr0` 是两个等价的 `parser` 实例，它们接受的语言相同。
+`rec_psr0` 与 `loop_psr0` 是两个等价的 `parser` 实例，它们接受的语言相同，都是 `{ "(abc)*xyz" }`。
+
+
+伪代码可以更直观一些：
+```
+A = aA | b;  // 最右递归
+
+等价伪代码：
+fn A = () {
+   if (eat('a')) {
+        return A();   // tail rec call 
+   }
+   else {
+        return eat('b');
+   }
+}
+
+进而等价伪代码：
+
+fn A = regex(/a*b/);
+```
+
 
 ##### 右递归
 
@@ -419,7 +440,16 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    ```
 
    可以发现它(`rec_aux`)被转换为了“最右递归”构型，也就可以进一步等价转换为循环结构：
+   ```cpp
+   psr(rec_aux) = ("abc"_psr[any_cnt], epsilon);
+   ```
 
+   消除 `epsilon`
+   ```cpp
+   psr(rec_aux) = "abc"_psr[any_cnt];
+   ```
+
+   代入 `A`, 得
    ```cpp
    psr(A) = ("xyz", "abc"_psr[any_cnt]);
    ```

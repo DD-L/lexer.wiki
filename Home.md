@@ -751,6 +751,8 @@ The start and end of an xml node do not match.
 
 ### 字符串变量与整数变量
 
+字符串变量与整数变量通常都被用在函数当中。
+
 1. 字符串变量 parser
 
    你已经在“递归函数”章节的 XML 语言解析时，窥探过字符串变量的用法了，这里再进一步介绍下 `parser1.slice_as_int_psr(parser2, transducer)` 的细节：
@@ -761,7 +763,52 @@ The start and end of an xml node do not match.
 
 2. 整数变量 parser
 
-   待补充。。。
+   比如下面伪代码：
+   ```
+   fn loop = (cnt) -> {
+        if (cnt > 0) {
+            do_something(); // eat_one_byte();
+            loop(cnt - 1);
+        }
+   }
+   ```
+   用 `lexpsr` 表达就是：
+
+   ```cpp
+   decl_psr(loop) = $curry([loop = loop.weak()](const Parser& cnt) { // or `[&loop]
+       psr(a) = any_char;
+       auto minus = [](auto v1, auto v2) { 
+           return v1 - v2; 
+       };
+       return le(cnt, 0) | (a, loop.with_args(int_op(minus, cnt, 1)));
+   });
+   ```
+
+   再如：
+
+   ```cpp
+   decl_psr(loop) = $curry([loop = loop.weak()]() { // `loop = loop.weak()` or `&loop` 
+       psr(a) = any_char;
+       psr(b) = any_char;
+
+       decl_psr(int_a);
+       psr(c) = (a.slice_as_int_psr<int>(int_a), b);  // c 是由 (a, b) 组成的序列
+       return (c, eq(int_a, 0) | loop.with_args());
+   });
+   ```
+
+   `c` 是由 `a` 和 `b` 组成的序列，`loop` 是循环 `c` 直到，`a` 对应的整数值等于 `0`。
+   
+几个重要的函数（APIs）：
+   * 6 个关系比较函数：`eq(a, b)`、`ne(a, b)`、`gt(a, b)`、`ge(a, b)`、`lt(a, b)`、`le(a, b)`
+      分别表示“等于`eq`”、“不等于`ne`”、“大于`gt`”、“大于等于`ge`”、“小于`lt`”、“小于等于`lt`”。 参数 a 和 b 的类型可以是 C++ 整型数据，也可以是 Parser。这些比较函数都是“惰性计算”的，并不立刻返回“成功（`true`）”还是“失配(`false`)”。
+   * `int_op(op, a, b)`，此函数接受三个参数：
+      * 第一个 `op` 是一个函数可调用物，须满足传入两个 C++  整型参数，返回一个 C++ 整型参数。
+      * 第二个和第三个参数 `a` 和 `b` 的类型可以是 C++ 整型数据，也可以是 Parser。
+   * `parser1.slice_as_int_psr<IntType>(Parser& out, _Trans&& transducer)` 函数，及不同位宽和转序 `transducer`
+      * 
+
+
 
 ### 正则表达式
 

@@ -418,6 +418,12 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    psr(A)            = ("xyz", rec_aux);                   // A
    ```
 
+   可以发现它(`rec_aux`)被转换为了“最右递归”构型，也就可以进一步等价转换为循环结构：
+
+   ```cpp
+   psr(A) = ("xyz", "abc"_psr[any_cnt]);
+   ```
+
 2. 间接接左递归消除
 
    假设有一个文法：`S -> Aa | b，A -> Sc | d`，其中 S 和 A 是非终结符，a、b 和 c 是终结符。这个文法中存在间接左递归，因为 S 可以推出一个以 A 开头的产生式 Ab，而 A 又可以推出一个以 S 开头的产生式 Sc。

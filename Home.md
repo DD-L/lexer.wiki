@@ -462,6 +462,8 @@ psr(hex) = ("0x", range('0', '9')('a', 'f')('A', 'F')[{2, 2}] |  fatal_if(epsilo
 
 可以在文法层面保证引导词 “`0x`” 后面必须紧跟 `/[0-9a-fA-F]{2}/`，否则就报告致命错误。
 
+_`fatal_if(...)` 中的 `cond` 如果出现 `fatal` 的状态，则 `fatal_if(...)` 函数也是 `fatal` 的状态。_
+
 ### 逻辑否
 
 `next_not(parser)` 函数是参数 `parser` 的否定，即当参数 `parser` 识别成功，`next_not(parser)` 将会失配；当参数 `parser` 失配，`next_not(parser)` 会识别成功；当参数 `parser` 识别遇到致命错误， `next_not(parser)` 也将会是致命错误。即它满足以下`三值布尔`逻辑关系：
@@ -747,7 +749,7 @@ The start and end of an xml node do not match.
 
 * `parser1.with_slice_callback(cb)` 函数的含义是 `parser1` 在识别成功后，会调用 `cb` 回调函数。 
 
-### 字符串变量 parser 与整数变量 parser
+### 字符串变量与整数变量
 
 1. 字符串变量 parser
 

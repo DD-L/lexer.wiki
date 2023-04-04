@@ -428,8 +428,8 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
 
    ```cpp
    decl_psr(A);
-   decl_psr(S) = (rec_psr4.weak(), "a") | "b";   // S
-   A           = (rec_psr3.weak(), "c") | "d";   // A
+   decl_psr(S) = (A.weak(), "a") | "b";   // S
+   A           = (S.weak(), "c") | "d";   // A
    ```
 
    `A` 和 `S` 消除左递归后为：

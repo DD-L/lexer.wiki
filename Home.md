@@ -144,7 +144,7 @@ psr(s2) = "abc";      // 字符串字面值 parser 简写
 
 ### 序列结构
 
-序列结构表示 `parser` 按照书写顺序执行，当序列结构中任意一 `parser` 识别失败（失配或致命错误），那么整个序列结构都将失败（失配或致命错误）。
+序列结构也叫“顺序结构”，表示 `parser` 按照书写顺序执行，当序列结构中任意一 `parser` 识别失败（失配或致命错误），那么整个序列结构都将失败（失配或致命错误）。
 
 比如：
 
@@ -442,9 +442,9 @@ decl_psr(rec_psr2) = (rec_psr2.weak(), "abc") | "xyz";
    psr(rec_psr4)      = ("c", rec_aux);                    // B
    ```
 
-### 致命条件判断
+### 致命条件
 
-`fatal_if(cond_parser, fatal_message)` 函数可以构建一个“致命条件判断” `parser` 实例。
+`fatal_if(cond_parser, fatal_message)` 函数可以构建一个“致命条件” `parser` 实例。
 
 ```cpp
 psr(p) = ("abc", fatal_if("xyz", "fatal message ....."));
@@ -500,23 +500,23 @@ psr(eat_space) = $([](const ScanArgs& args) -> ScanState {
 `struct ScanArgs` 定义如下： 
 
 ```cpp
-    struct ScanArgs {
-        const char*  m_script = nullptr;   // 输入的语言
-        std::size_t  m_length = 0;         // m_script 的有效长度
-        std::size_t& m_offset;             // 当前识别到的位置
-        Context&     m_contex;             // 识别上下文
-        std::string& m_error_message;      // 识别错误时，需要传出的错误信息
-    };
+struct ScanArgs {
+    const char*  m_script = nullptr;   // 输入的语言
+    std::size_t  m_length = 0;         // m_script 的有效长度
+    std::size_t& m_offset;             // 当前识别到的位置
+    Context&     m_contex;             // 识别上下文
+    std::string& m_error_message;      // 识别错误时，需要传出的错误信息
+};
 ```
 
 `enum ScanState 的定义如下：`
 
 ```cpp
-    enum class ScanState { 
-         OK = 0,   // 识别成功
-         Dismatch, // 失配
-         Fatal     // 致命错误
-    }; 
+enum class ScanState { 
+     OK = 0,   // 识别成功
+     Dismatch, // 失配
+     Fatal     // 致命错误
+}; 
 ```
 
 你可以用 `C++` 语言实现任意的 “自定义 parser 示例” 函数。这种接口类似于在 `lexpsr` 里面打了一个洞，允许你用 `C++` 的方式做识别。
@@ -558,24 +558,212 @@ psr(l3) = $curry([](Parser arg0, Parser arg1, const Parser& arg2) {
 ##### 立刻求值：`parser.apply(...)` 函数
 
 ```cpp
+psr(f1) = $curry([](const Parser& arg){
+    return "abc" | arg;
+});
+psr(f1_apply) = f1.apply("xyz");
+
+psr(abc_or_xyz) = "abc"_psr | "xyz";
 ```
+
+示例中的 `parser f1_apply` 与 `parser abc_or_xyz` 等价，都能接受的语言为： `{ "xzy", "abc" }`。
+
 
 ##### 延迟求值：`parser.with_args(...)` 函数
 
 ```cpp
+psr(f1) = $curry([](const Parser& arg){
+    return "abc" | arg;
+});
+psr(f1_with_arg) = f1.with_args("xyz");
 ```
+
+示例中的 `parser f1_with_arg` 并不会立刻应用 "xyz" 这个参数，它只是参数 "xyz" 换成起来，等到 `parser.ScanScript(...)` 的时候才会执行 `.apply("xyz")`。
+
+**_一般在书写文法的时候，`.with_args(...)` 使用的机会比较多，只有极个别的情况才会让你手动调用 `.apply(...)`。_**
+
 
 #### 科里化
 
-`lexpsr` 的函数构建过程是柯里化的，同时也可以这样使用柯里化技巧：
+> 在 lambda 演算中，科里化（Currying）是一种将一个多参数函数转换为一系列单参数函数的技术，使得每个单参数函数都可以接受一个参数并返回一个结果。这种转换可以使得函数的使用更加灵活，使得函数的组合更加方便。
+
+> 在 lambda 演算中，科里化可以通过使用柯里化函数来实现。柯里化函数是一个接受一个函数作为参数，并返回一个新的函数的函数。这个新的函数可以将原函数的多个参数转换为一系列单参数函数。例如，对于一个接受两个参数的函数`f(x,y)`，可以使用柯里化函数`curry(f)`来得到一个新的函数`g`，`g`接受一个参数`x`，并返回一个新的函数`h`，`h`接受一个参数`y`并返回`f(x,y)`的结果。这样，我们就可以通过调用`g(x)(y)`来实现调用`f(x,y)`的效果。
+
+> 科里化在函数式编程中被广泛使用，它可以使得函数的组合更加方便，也可以使得函数的复用更加容易。
+
+`lexpsr` 的函数构建过程是柯里化的。
+
+针对以下文法：
 
 ```cpp
+psr(f1) = $curry([](const Parser& arg0, const Parser& arg1, const Parser& arg2) {
+    return arg0 | (arg1, arg2[{2, 4}]);
+});
+
+psr(a) = "a";
+psr(b) = "b";
+psr(c) = "c";
+
 ```
 
+1. `parser.apply(...)` 函数
+
+   ```cpp
+   psr(f1_apply0) = f1.apply(a).apply(b).apply(c);
+   psr(f1_apply1) = f1.apply(a, b).apply(c);
+   psr(f1_apply2) = f1.apply(a, b, c);
+
+   psr(f1_apply_x) = f1.apply(a, b);
+   psr(f1_apply_y) = f1_apply_x.apply(c);
+   ```
+   示例中的 `f1_apply0`、`f1_apply1`、`f1_apply2` 和 `f1_apply_y` 都是等价的 `parser`。
+
+2. `parser.with_args(...)` 函数
+
+   ```cpp
+   psr(f1_with_arg0) = f1.with_args(a).with_args(b).with_args(c);
+   psr(f1_with_arg1) = f1.with_args(a, b).with_args(c);
+   psr(f1_with_arg2) = f1.with_args(a, b, c);
+
+   psr(f1_with_arg_x) = f1.with_args(a, b);
+   psr(f1_with_arg_y) = f1_apply_x.with_args(c);
+   ```
+   示例中的 `f1_with_arg0`、`f1_with_arg1`、`f1_with_arg2` 和 `f1_with_arg_y` 都是等价的 `parser`。
+
 ### 递归函数
-### 整数与字符串
+
+“递归函数” 是 `递归结构` 和 `lambda 函数` 的结合体。有时我们想使用递归结构，同时又想利用函数栈变量的概念完成一种语言识别任务，就必须使用“递归函数”。
+
+1. 首先演示没有栈变量参与的“递归函数”
+
+```cpp
+decl_psr(rec_fn0) = $curry([rec_fn0 = rec_fn0.weak()]() {
+     return ("abc", rec_fn0) | "xyz"; 
+});
+
+decl_psr(rec_fn1) = $curry([&rec_fn1]() {  // 慎用这种捕获器，除非你能保证在函数调用时，rec_fn1 对象的栈变量生命周期还有效
+     return ("abc", rec_fn1) | "xyz"; 
+});
+```
+
+这里的 `rec_fn0` 与 `rec_fn1` 在识别语言的能力上是一样的，因为递归函数在解释自身时，只要不构成循环引用，捕获器无论是 `[rec_fn0 = rec_fn0.weak()]` 还是 `[&rec_fn1]` 都是一样的（避免自身引用计数自增 1）。
+
+但是 **`[rec_fn0 = rec_fn0.weak()]` 的写法是最安全的**，因为在函数执行时，`decl_psr(rec_fn1)` 的写法，`[&rec_fn1]` 可能会捕获一个 “悬垂引用”，这取决于你的用法，它受到 C++ 语言底层的限制 —— C++ 语言层面上没有“所有权”和“生命周期”的概念。
+
+
+2. 然后演示需要利用栈变量特性的“递归函数”
+
+所谓`栈变量`特性，就是此变量会随着函数栈的弹出而失效，下次进入该函数，栈变量不会受到上一次的污染；或者在递归结构中，栈顶函数每次会重新申请栈变量，而不会污染函数栈下面的变量。最典型的就是 `XML` 的 `node` 中的 `node_name` 的比对，简化版的 XML 结构如下：
+
+```cpp
+    psr(_) = wss; // 白字符
+    psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
+    psr(leaf) = ident;
+
+    decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
+    
+        decl_psr(node_name);   // 栈变量
+        psr(head) = ("<", _, ident.slice_as_str_psr(node_name), _, ">");
+    
+        psr(tail) = ("<", _, "/", _,
+            (node_name | fatal_if(nop, "The start and end of an xml node do not match.")),
+            _, ">");
+    
+        psr(values) = (leaf | node.with_args(ident))[at_least_1];
+        return (_, head, _, values,  _, tail, _);
+    });
+
+    psr(root) = (ignore_utf8bom, node.with_args(ident));
+```
+
+* `nop` 等价于 `epsilon`；
+* `ignore_utf8bom` 忽略 UFT8 的 `BOM` 头，见其实现；
+* `parser1.slice_as_str_psr(parser2)` 是将 `parser1` 识别成功时所吃掉的 `token` 切片作为一个 `string parser` 给 `parser2`。
+* 栈变量用关键字 `decl_psr` 进行声明并不是必须的，这要看实际应用场景，这里刚好符合 `node_name` 在被 `head` 绑定时，它自身还没有完成绑定的情况（直到`head`识别成功后它才又被赋值），所以这里必须使用 `decl_psr`。
+
+`parser root` 能接受这样的语言样本：
+
+```
+         <x1>
+             <a>a_v</a>
+             <b> b_v < /b>
+             <c>
+                <c1> 
+                    <d1> d1_v </d1>
+                    <d2> d2_v </d2>
+                </c1>
+                <c2> c2_v </c2>
+             </c>
+         </x1>
+```
+
+如果语言替换成
+```
+         <x1>
+             <a>a_v</a>
+             <b> b_v < /b>
+             <c>
+                <c1> 
+                    <d1> d1_v </d1>
+                    <d2> d2_v </d2>
+                </c1>
+                <c2> c2_v </c2>
+             </!cxxx>
+         </x1>
+```
+
+则会报告以下错误：
+```
+The start and end of an xml node do not match.
+ 10 |              </!cxxx>
+    |                ^
+```
+
+还有一种实现，这里也给出来，它的错误提示更加友好，也更加严谨：
+
+```cpp
+    psr(_) = wss; // 白字符
+    psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
+    psr(leaf) = ident;
+
+    decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
+
+        decl_psr(tail);
+        psr(name_with_cb) = ident.with_slice_callback([tail, _](core::StrRef slice) mutable {
+            psr(name) = slice.to_std_string();
+            assert(std::get_if<PreDeclPsr>(&tail.m_psr));
+            tail = ("<", _, "/", _, name, _, ">");
+        });
+
+        psr(head) = ("<", _, name_with_cb, _, ">");
+        psr(values) = (leaf | node.with_args(ident))[at_least_1];
+        psr(assert_tail) = tail | fatal_if(nop, "The start and end of an xml node do not match.");
+
+        return (_, head, _, values, _, assert_tail, _);
+    });
+
+    psr(root) = node.with_args(ident);
+```
+
+* `parser1.with_slice_callback(cb)` 函数的含义是 `parser1` 在识别成功后，会调用 `cb` 回调函数。 
+
+### 字符串变量 parser 与整数变量 parser
+
+1. 字符串变量 parser
+
+   你已经在“递归函数”章节的 XML 语言解析时，窥探过字符串变量的用法了，这里再进一步介绍下 `parser1.slice_as_int_psr(parser2, transducer)` 的细节：
+
+   `.slice_as_int_psr(parser2, transducer)` 还有可以接受第二个参数 `transducer`，它的默认值是什么都不做，只将 `parser1` 识别成功后的 `token` 切片，原原本本的传递给 `parser2`，你还可以自定义 `transducer` 的行为，比如将切片先完成 `base64` 解编码这样的任务后再传递给 `parser2`。只要 `transducer` 的实现满足以下约束即可：
+
+   _参数类型是 `core::StrRef` 或 `const core::StrRef&`, 返回值是类型是 `core::StrRef` 或 `const core::StrRef& ` 或 `std::string` 。_
+
+2. 整数变量 parser
+
+   待补充。。。
+
 ### 正则表达式
 
+_正则表达式功能尚未完成_
 
 ## EXTRA
 ### Newcomer Examples

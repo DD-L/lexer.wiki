@@ -304,7 +304,11 @@ decl_psr(rec_psr0) = ("abc", rec_psr0.weak()) | "xyz";
 书写递归结构时，须注意以下三点：
 * 注意递归的结束条件，否则会死循环或运行期爆栈；
 * 递归 `parser` 必须用 `decl_psr(...)` 关键字进行声明实例；
-* 由于 `lexpsr in cpp` 的 `decl_psr(...)` 是使用 `C++` 的 `共享指针`（`std::shared_ptr<Parser>`） 实现的，其引用计数的底层机制，会导致循环引用风险。所以在示例中，`rec_psr0` 对自身的引用，须使用 `.weak()` 函数传递自身的弱引用，才能保证它不会内存泄漏。
+* 由于 `lexpsr in cpp` 的 `decl_psr(...)` 是使用 `C++` 的 `共享指针`（`std::shared_ptr<Parser>`） 实现的，其引用计数的底层机制，会导致 _“自指问题”_ 带来的循环引用风险。所以在示例中，`rec_psr0` 对自身的引用，须使用 `.weak()` 函数传递自身的弱引用，才能保证它不会内存泄漏。
+
+   > 在（形式）逻辑系统中，“自指”通常会引发一些问题，比如世人较为津津乐道的有：罗素的集合悖论、理发师悖论、图灵机的停机不可判定问题等等等等，它们分别由哥德尔和图灵等人，给出相应的、极其深刻的解释和证明。一般来说，必须对这套系统加以限制才能避免这类问题，或者需要添加系统之外的机制来打补丁才能避免。
+
+   > 依托 `C++` 语法机制实现的 `lexpsr` 的语言，存在着一些局限性。在 `C++` 语言的这一层次，`lexpsr` 没办法漂亮地解决 `decl_psr(...)` 的自指问题。为了不禁止“递归”的表达，且方便实现内存管理，须用 `.weak()` 打补丁方式才能避免内存错误。除非 `lexpsr` 的语法是一套不依赖 `C++` 的语言机制实现的，递归中的自指引发的内存问题，就可以在这套语言的编译期间解决。当然也可以不用 `std::shared_ptr<Parser>`，而选择持有一套内存收集器机制来规避这个问题。
 
 关于 `.weak()` 的使用技巧：写完文法之后，如果担心遗忘`.weak()`，可以用 `valgrind` 或 `sannitizer` 跑以下程序，如果报告内存泄漏，则对由`decl_psr(...)` 关键字进行声明的 `parser` 实例添加 `.weak()` 即可。
 
@@ -742,55 +746,54 @@ psr(c) = "c";
 “递归函数” 是 `递归结构` 和 `lambda 函数` 的结合体。有时我们想使用递归结构，同时又想利用函数栈变量的概念完成一种语言识别任务，就必须使用“递归函数”。
 
 1. 首先演示没有栈变量参与的“递归函数”
+   ```cpp
+   decl_psr(rec_fn0) = $curry([rec_fn0 = rec_fn0.weak()]() {
+        return ("abc", rec_fn0) | "xyz"; 
+   });
+ 
+   decl_psr(rec_fn1) = $curry([&rec_fn1]() {  // 慎用这种捕获器，除非你能保证在函数调用时，rec_fn1 对象的栈变量生命周期还有效
+        return ("abc", rec_fn1) | "xyz"; 
+   });
+   ```
 
-```cpp
-decl_psr(rec_fn0) = $curry([rec_fn0 = rec_fn0.weak()]() {
-     return ("abc", rec_fn0) | "xyz"; 
-});
+   这里的 `rec_fn0` 与 `rec_fn1` 在识别语言的能力上是一样的，因为递归函数在解释自身时，只要不构成循环引用，捕获器无论是 `[rec_fn0 = rec_fn0.weak()]` 还是 `[&rec_fn1]` 都是一样的（避免自身引用计数自增 1）。
 
-decl_psr(rec_fn1) = $curry([&rec_fn1]() {  // 慎用这种捕获器，除非你能保证在函数调用时，rec_fn1 对象的栈变量生命周期还有效
-     return ("abc", rec_fn1) | "xyz"; 
-});
-```
-
-这里的 `rec_fn0` 与 `rec_fn1` 在识别语言的能力上是一样的，因为递归函数在解释自身时，只要不构成循环引用，捕获器无论是 `[rec_fn0 = rec_fn0.weak()]` 还是 `[&rec_fn1]` 都是一样的（避免自身引用计数自增 1）。
-
-但是 **`[rec_fn0 = rec_fn0.weak()]` 的写法是最安全的**，因为在函数执行时，`decl_psr(rec_fn1)` 的写法，`[&rec_fn1]` 可能会捕获一个 “悬垂引用”，这取决于你的用法，它受到 C++ 语言底层的限制 —— C++ 语言层面上没有“所有权”和“生命周期”的概念。
+   但是 **`[rec_fn0 = rec_fn0.weak()]` 的写法是最安全的**，因为在函数执行时，`decl_psr(rec_fn1)` 的写法，`[&rec_fn1]` 可能会捕获一个 “悬垂引用”，这取决于你的用法，它受到 C++ 语言底层的限制 —— C++ 语言层面上没有“所有权”和“生命周期”的概念。
 
 
 2. 然后演示需要利用栈变量特性的“递归函数”
 
-所谓`栈变量`特性，就是此变量会随着函数栈的弹出而失效，下次进入该函数，栈变量不会受到上一次的污染；或者在递归结构中，栈顶函数每次会重新申请栈变量，而不会污染函数栈下面的变量。最典型的就是 `XML` 的 `node` 中的 `node_name` 的比对，简化版的 XML 结构如下：
+   所谓`栈变量`特性，就是此变量会随着函数栈的弹出而失效，下次进入该函数，栈变量不会受到上一次的污染；或者在递归结构中，栈顶函数每次会重新申请栈变量，而不会污染函数栈下面的变量。最典型的就是 `XML` 的 `node` 中的 `node_name` 的比对，简化版的 XML 结构如下：
 
-```cpp
-    psr(_) = wss; // 白字符
-    psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
-    psr(leaf) = ident;
+   ```cpp
+       psr(_) = wss; // 白字符
+       psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
+       psr(leaf) = ident;
 
-    decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
+       decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
     
-        decl_psr(node_name);   // 栈变量
-        psr(head) = ("<", _, ident.slice_as_str_psr(node_name), _, ">");
+           decl_psr(node_name);   // 栈变量
+           psr(head) = ("<", _, ident.slice_as_str_psr(node_name), _, ">");
     
-        psr(tail) = ("<", _, "/", _,
-            (node_name | fatal_if(nop, "The start and end of an xml node do not match.")),
-            _, ">");
+           psr(tail) = ("<", _, "/", _,
+               (node_name | fatal_if(nop, "The start and end of an xml node do not match.")),
+               _, ">");
     
-        psr(values) = (leaf | node.with_args(ident))[at_least_1];
-        return (_, head, _, values,  _, tail, _);
-    });
+           psr(values) = (leaf | node.with_args(ident))[at_least_1];
+           return (_, head, _, values,  _, tail, _);
+       });
 
-    psr(root) = (ignore_utf8bom, node.with_args(ident));
-```
+       psr(root) = (ignore_utf8bom, node.with_args(ident));
+   ```
 
-* `nop` 等价于 `epsilon`；
-* `ignore_utf8bom` 忽略 UFT8 的 `BOM` 头，见其实现；
-* `parser1.slice_as_str_psr(parser2)` 是将 `parser1` 识别成功时所吃掉的 `token` 切片作为一个 `string parser` 给 `parser2`。
-* 栈变量用关键字 `decl_psr` 进行声明并不是必须的，这要看实际应用场景，这里刚好符合 `node_name` 在被 `head` 绑定时，它自身还没有完成绑定的情况（直到`head`识别成功后它才又被赋值），所以这里必须使用 `decl_psr`。
+   * `nop` 等价于 `epsilon`；
+   * `ignore_utf8bom` 忽略 UFT8 的 `BOM` 头，见其实现；
+   * `parser1.slice_as_str_psr(parser2)` 是将 `parser1` 识别成功时所吃掉的 `token` 切片作为一个 `string parser` 给 `parser2`。
+   * 栈变量用关键字 `decl_psr` 进行声明并不是必须的，这要看实际应用场景，这里刚好符合 `node_name` 在被 `head` 绑定时，它自身还没有完成绑定的情况（直到`head`识别成功后它才又被赋值），所以这里必须使用 `decl_psr`。
 
-`parser root` 能接受这样的语言样本：
+   `parser root` 能接受这样的语言样本：
 
-```
+   ```
          <x1>
              <a>a_v</a>
              <b> b_v < /b>
@@ -802,10 +805,10 @@ decl_psr(rec_fn1) = $curry([&rec_fn1]() {  // 慎用这种捕获器，除非你�
                 <c2> c2_v </c2>
              </c>
          </x1>
-```
+   ```
 
-如果语言替换成
-```
+   如果语言替换成
+   ```
          <x1>
              <a>a_v</a>
              <b> b_v < /b>
@@ -817,42 +820,42 @@ decl_psr(rec_fn1) = $curry([&rec_fn1]() {  // 慎用这种捕获器，除非你�
                 <c2> c2_v </c2>
              </!cxxx>
          </x1>
-```
+   ```
 
-则会报告以下错误：
-```
-The start and end of an xml node do not match.
- 10 |              </!cxxx>
-    |                ^
-```
+   则会报告以下错误：
+   ```
+   The start and end of an xml node do not match.
+    10 |              </!cxxx>
+       |                ^
+   ```
 
-还有一种实现，这里也给出来，它的错误提示更加友好，也更加严谨：
+   还有一种实现，这里也给出来，它的错误提示更加友好，也更加严谨：
 
-```cpp
-    psr(_) = wss; // 白字符
-    psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
-    psr(leaf) = ident;
+   ```cpp
+       psr(_) = wss; // 白字符
+       psr(ident) = range('0', '9')('a', 'z')('A', 'Z')('_', '_')[at_least_1];
+       psr(leaf) = ident;
 
-    decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
+       decl_psr(node) = $curry([_, leaf, node = node.weak()](const Parser& ident) {
 
-        decl_psr(tail);
-        psr(name_with_cb) = ident.with_slice_callback([tail, _](core::StrRef slice) mutable {
-            psr(name) = slice.to_std_string();
-            assert(std::get_if<PreDeclPsr>(&tail.m_psr));
-            tail = ("<", _, "/", _, name, _, ">");
-        });
+           decl_psr(tail);
+           psr(name_with_cb) = ident.with_slice_callback([tail, _](core::StrRef slice) mutable {
+               psr(name) = slice.to_std_string();
+               assert(std::get_if<PreDeclPsr>(&tail.m_psr));
+               tail = ("<", _, "/", _, name, _, ">");
+           });
 
-        psr(head) = ("<", _, name_with_cb, _, ">");
-        psr(values) = (leaf | node.with_args(ident))[at_least_1];
-        psr(assert_tail) = tail | fatal_if(nop, "The start and end of an xml node do not match.");
+           psr(head) = ("<", _, name_with_cb, _, ">");
+           psr(values) = (leaf | node.with_args(ident))[at_least_1];
+           psr(assert_tail) = tail | fatal_if(nop, "The start and end of an xml node do not match.");
 
-        return (_, head, _, values, _, assert_tail, _);
-    });
+           return (_, head, _, values, _, assert_tail, _);
+       });
 
-    psr(root) = node.with_args(ident);
-```
+       psr(root) = node.with_args(ident);
+   ```
 
-* `parser1.with_slice_callback(cb)` 函数的含义是 `parser1` 在识别成功后，会调用 `cb` 回调函数。 
+   * `parser1.with_slice_callback(cb)` 函数的含义是 `parser1` 在识别成功后，会调用 `cb` 回调函数。 
 
 ### 字符串变量与整数变量
 
@@ -869,7 +872,7 @@ The start and end of an xml node do not match.
 2. 整数变量 parser
 
    比如下面伪代码：
-   ```
+   ```cpp
    fn loop = (cnt) -> {
         if (cnt > 0) {
             do_something(); // eat_one_byte();
